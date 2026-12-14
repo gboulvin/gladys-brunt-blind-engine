@@ -13,5 +13,16 @@ the notes of the version's GitHub Release.
 ### Added
 
 - First version of the Brunt Blind Engine integration, created from the Gladys JavaScript template.
+- One device per blind engine of the Brunt account (cloud): position, open/close/stop and battery level.
+- Scene triggers `battery_low` and `blind_moved`, scene actions `set_blind_position` and `refresh_blinds`, and the `blinds_status` dashboard widget.
+- "Test the connection" button, translations in English, French, German and Spanish, cover image.
+
+### Changed
+
+- Checked the SDK: `@gladysassistant/integration-sdk` is already at its latest version (0.16.1).
+
+### Removed
+
+- The template demo devices, weather example and their manifest entries, tests and documentation.
 
 [Unreleased]: https://github.com/gboulvin/gladys-brunt-blind-engine/commits/main
