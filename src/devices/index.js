@@ -1,58 +1,145 @@
 // -----------------------------------------------------------------------------
-// Device registry.
+// Blind registry and Brunt cloud logic.
 //
-// Add or remove device types here. Each device lives in its own file and
-// exposes the same shape:
-//   - key                        : short identifier (used in logs)
-//   - deviceExternalId(gladys)   : the device external_id (for dispatch)
-//   - buildDevice(gladys, config): the discovery payload sent to Gladys. Every
-//     feature carries `name`, `min`, `max`, `read_only` and `has_feedback`,
-//     even a text or image one (min: 0, max: 0): see switchDevice.js
-//   - onPoll(gladys, config)      (optional): periodic read, for a device
-//     published with a `poll_frequency` (see createPoller below)
-//   - onSetValue(gladys, {...})   (optional): run a user command
-//   - onGetImage(gladys, {...})   (optional): fresh camera capture, resolved
-//     as an `image/jpg;base64,...` string (cameras only)
-//   - startPush(gladys, config)   (optional): subscribe to a real-time stream
-//   - transport(gladys, config)   (optional): effective transport of the
-//     device, shown as a badge in Gladys. Either a plain string ('local' |
-//     'cloud' | 'unreachable') or an object `{ transport, degraded, message }`
-//     to also flag the "works, but not nominal" state (orange dot + tooltip)
-//   - identify(gladys, {...})     (optional): make the physical device signal
-//     itself (blink...), used by the `identify` manifest action
-//   - actions                     (optional): manifest action handlers, keyed
-//     by the action `key` declared in gladys-assistant-integration.json
-//   - sceneTriggers               (optional): keys of the manifest
-//     `scene_triggers` the device fires with `gladys.publishSceneEvent`
+// The devices are not static: one Gladys device per blind engine of the Brunt
+// account, found by asking the cloud. This module keeps the client, a cache
+// of the last known readings (for the widget and the scene triggers) and the
+// operations the SDK handlers of index.js, src/scenes.js and src/widgets.js
+// share.
 // -----------------------------------------------------------------------------
 
-import { DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
-import { weatherStation } from './weatherStation.js';
-import { switchDevice } from './switchDevice.js';
-import { light } from './light.js';
-import { plug } from './plug.js';
-import { motionSensor } from './motionSensor.js';
-import { camera } from './camera.js';
+import { DEVICE_POLL_FREQUENCIES, createLogger } from '@gladysassistant/integration-sdk';
+import { createBruntClient, parseThingState } from '../brunt.js';
+import {
+  BATTERY_LOW_TRIGGER,
+  BLIND_MOVED_TRIGGER,
+  COVER_STATE,
+  DEVICE_TYPE,
+  FEATURE,
+  LOW_BATTERY_THRESHOLD,
+  buildDevice,
+  deviceExternalId,
+  platformIdOf,
+  stateEntries,
+} from './blind.js';
 
-export const DEVICE_BLUEPRINTS = [weatherStation, switchDevice, light, plug, motionSensor, camera];
+const logger = createLogger({ name: DEVICE_TYPE });
 
-// Every scene trigger key the devices fire: each one must be declared in the
+// Every scene trigger key the code fires: each one must be declared in the
 // manifest `scene_triggers` field, or the core answers 404 (see the tests).
-export const SCENE_TRIGGER_KEYS = DEVICE_BLUEPRINTS.flatMap((bp) => bp.sceneTriggers ?? []);
+export const SCENE_TRIGGER_KEYS = [BATTERY_LOW_TRIGGER, BLIND_MOVED_TRIGGER];
 
-/**
- * Build the discovery payload for Gladys (all devices).
- */
-export function buildDiscoveredDevices(gladys, config) {
-  return DEVICE_BLUEPRINTS.map((bp) => bp.buildDevice(gladys, config));
+let client = createBruntClient();
+
+// external_id -> { externalId, name, uri, reading, lowBattery }
+const blinds = new Map();
+
+/** Replace the Brunt client (tests inject a fake one). */
+export function setClient(newClient) {
+  client = newClient;
+  blinds.clear();
+}
+
+/** Apply the user's credentials to the client. */
+export function configureClient(config) {
+  client.configure({ username: config.username, password: config.password });
+}
+
+export function isConfigured() {
+  return client.isConfigured();
+}
+
+/** Snapshot of the known blinds, for the dashboard widget. */
+export function listBlinds() {
+  return [...blinds.values()].map(({ externalId, name, uri, reading }) => ({
+    externalId,
+    name,
+    uri,
+    ...reading,
+  }));
+}
+
+async function fire(gladys, key, data) {
+  try {
+    await gladys.publishSceneEvent(key, data);
+  } catch (err) {
+    logger.warn(`Scene event ${key} not delivered: ${err.message}`);
+  }
+}
+
+// Publish the new reading and fire the triggers for what changed. The first
+// reading of a blind only fills the cache: no event for a state we never saw.
+async function applyReading(gladys, blind, reading) {
+  const previous = blind.reading;
+  blind.reading = reading;
+  await gladys.publishChangedStates(stateEntries(gladys, blind.uri, reading));
+  if (!previous) {
+    blind.lowBattery = reading.battery !== null && reading.battery < LOW_BATTERY_THRESHOLD;
+    return;
+  }
+  if (
+    reading.position !== null &&
+    previous.position !== null &&
+    reading.position !== previous.position
+  ) {
+    await fire(gladys, BLIND_MOVED_TRIGGER, {
+      device: blind.externalId,
+      name: blind.name,
+      direction: reading.position > previous.position ? 'opening' : 'closing',
+      position: reading.position,
+      previous_position: previous.position,
+    });
+  }
+  if (reading.battery !== null) {
+    const low = reading.battery < LOW_BATTERY_THRESHOLD;
+    if (low && !blind.lowBattery) {
+      await fire(gladys, BATTERY_LOW_TRIGGER, {
+        device: blind.externalId,
+        name: blind.name,
+        battery: reading.battery,
+      });
+    }
+    blind.lowBattery = low;
+  }
+}
+
+async function readBlind(gladys, blind) {
+  const reading = parseThingState(await client.getThingState(blind.uri));
+  await applyReading(gladys, blind, reading);
+  return reading;
 }
 
 /**
- * Find the blueprint that owns a given device, from its external_id
- * (used to route onPoll / onSetValue / onGetImage to the right device).
+ * Discovery payload: one device per blind engine of the account. Resolves an
+ * empty list while the credentials are missing; a cloud error is thrown.
  */
-export function findBlueprintByDevice(gladys, device) {
-  return DEVICE_BLUEPRINTS.find((bp) => bp.deviceExternalId(gladys) === device.external_id);
+export async function buildDiscoveredDevices(gladys) {
+  if (!client.isConfigured()) {
+    return [];
+  }
+  const things = await client.listThings();
+  const devices = [];
+  for (const thing of things) {
+    const externalId = deviceExternalId(gladys, thing.uri);
+    const known = blinds.get(externalId);
+    blinds.set(externalId, { ...known, externalId, name: thing.name, uri: thing.uri });
+    devices.push(buildDevice(gladys, thing));
+  }
+  return devices;
+}
+
+/** Re-read every known blind. Resolves the number of blinds read. */
+export async function refreshAll(gladys) {
+  let count = 0;
+  for (const blind of blinds.values()) {
+    try {
+      await readBlind(gladys, blind);
+      count += 1;
+    } catch (err) {
+      logger.warn(`Reading ${blind.externalId} failed: ${err.message}`);
+    }
+  }
+  return count;
 }
 
 // Gladys' poll ticks drift by a few milliseconds: a read due within the next
@@ -60,23 +147,16 @@ export function findBlueprintByDevice(gladys, device) {
 const POLL_TOLERANCE_MS = DEVICE_POLL_FREQUENCIES.EVERY_MINUTES / 2;
 
 /**
- * Create the `onPoll` dispatcher: route the poll to the owner blueprint, at
- * the refresh interval the user chose (`poll_frequency` config, in seconds).
- *
- * Gladys polls a device at a fixed pace, read once when the device is
- * created and at most once a minute (DEVICE_POLL_FREQUENCIES). The polled
- * devices declare that minute, and the slower interval of the config is
- * applied here by skipping the polls in between: the user can change it at
- * any time, without re-creating the devices.
- *
- * Resolves `true` when the device was read, `false` when the poll was
- * skipped. A read that throws is retried at the next poll.
+ * Create the `onPoll` dispatcher: read the polled blind at the refresh
+ * interval the user chose (`poll_frequency`, seconds). Gladys polls once a
+ * minute at most; the slower interval is applied by skipping polls.
+ * Resolves `true` when the blind was read, `false` when skipped.
  */
 export function createPoller() {
   const lastReads = new Map();
   return async function pollDevice(gladys, device, config) {
-    const blueprint = findBlueprintByDevice(gladys, device);
-    if (!blueprint || typeof blueprint.onPoll !== 'function') {
+    const blind = blinds.get(device.external_id);
+    if (!blind) {
       return false;
     }
     const now = Date.now();
@@ -87,67 +167,53 @@ export function createPoller() {
     ) {
       return false;
     }
-    await blueprint.onPoll(gladys, config);
+    await readBlind(gladys, blind);
     lastReads.set(device.external_id, now);
     return true;
   };
 }
 
 /**
- * Build the `publishTransports` payload: one entry per blueprint that reports
- * its effective transport (dual-channel devices). Devices with a single,
- * obvious channel simply do not implement `transport()`.
- *
- * A blueprint returns either a plain transport string, or an object
- * `{ transport, degraded, message }` when it needs to flag a degraded state
- * (SDK v0.7+): "it works, but not in the nominal mode" — e.g. local preferred
- * but refused, falling back to cloud. Entries WITHOUT `degraded` clear a
- * previously published degraded state, so nominal blueprints have nothing
- * special to do.
+ * Move a blind to a position (0 closed - 100 open) and publish it as the new
+ * target. The cache follows, so our own command never fires `blind_moved`.
  */
-export function buildTransportEntries(gladys, config) {
-  return DEVICE_BLUEPRINTS.filter((bp) => typeof bp.transport === 'function').map((bp) => {
-    const reported = bp.transport(gladys, config);
-    const entry = typeof reported === 'string' ? { transport: reported } : reported;
-    return { external_id: bp.deviceExternalId(gladys), ...entry };
-  });
+export async function moveBlind(gladys, externalId, position) {
+  const blind = blinds.get(externalId);
+  if (!blind) {
+    throw new Error(`Unknown blind ${externalId}`);
+  }
+  const target = Math.max(0, Math.min(100, Math.round(Number(position))));
+  if (!Number.isFinite(target)) {
+    throw new Error('Invalid position');
+  }
+  await client.setPosition(blind.uri, target);
+  if (blind.reading) {
+    blind.reading = { ...blind.reading, position: target, target };
+  }
+  const ids = gladys.externalIds(DEVICE_TYPE, platformIdOf(blind.uri));
+  await gladys.publishState(ids.feature(FEATURE.POSITION), target);
+  return target;
 }
 
-/**
- * Make a device signal itself (blink...) so the user can spot it among
- * identical hardware. Resolves `false` when the device has no way to.
- *
- * Written once, reached from three surfaces: the `identify` manifest action
- * (Configuration screen), the `identify_device` scene action (src/scenes.js)
- * and the button of the `demo_status` dashboard widget (src/widgets.js).
- */
-export async function signalDevice(gladys, externalId, config) {
-  const blueprint = findBlueprintByDevice(gladys, { external_id: externalId });
-  if (!blueprint || typeof blueprint.identify !== 'function') {
-    return false;
+/** Handler of onSetValue: the user acts on a feature of a blind. */
+export async function setDeviceValue(gladys, { device, feature, value }) {
+  const blind = blinds.get(device.external_id);
+  if (!blind) {
+    throw new Error(`No blind for ${device.external_id}`);
   }
-  await blueprint.identify(gladys, { config });
-  return true;
-}
-
-/**
- * Handler of the `identify` manifest action: make the chosen device signal
- * itself, and say so under the button.
- *
- * `externalId` comes from the action's dynamic select (`"source": "devices"`
- * in the manifest): the Configuration screen populates the options with the
- * integration's OWN created devices (label = device name, value =
- * external_id), so the user never copies an identifier by hand.
- */
-export async function identifyDevice(gladys, externalId, config) {
-  if (!(await signalDevice(gladys, externalId, config))) {
-    return {
-      en: 'This device has no way to signal itself.',
-      fr: 'Cet appareil ne peut pas se signaler.',
-    };
+  if (feature.external_id.endsWith(`:${FEATURE.POSITION}`)) {
+    await moveBlind(gladys, blind.externalId, value);
+  } else if (feature.external_id.endsWith(`:${FEATURE.STATE}`)) {
+    if (value === COVER_STATE.OPEN) {
+      await moveBlind(gladys, blind.externalId, 100);
+    } else if (value === COVER_STATE.CLOSE) {
+      await moveBlind(gladys, blind.externalId, 0);
+    } else {
+      // STOP: ask the blind to stay where it is now.
+      const reading = await readBlind(gladys, blind);
+      await moveBlind(gladys, blind.externalId, reading.position ?? 0);
+    }
+  } else {
+    throw new Error(`Feature ${feature.external_id} is read-only`);
   }
-  return {
-    en: 'Look around: the device is signalling itself.',
-    fr: "Regardez autour de vous : l'appareil se signale.",
-  };
 }

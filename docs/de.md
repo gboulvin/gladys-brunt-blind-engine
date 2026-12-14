@@ -1,6 +1,6 @@
 # Brunt Blind Engine
 
-Brunt Blind Engine-Integration für Gladys Assistant.
+Steuern Sie Ihre Brunt-Blind-Engine-Jalousiemotoren aus Gladys: öffnen, schließen, eine Position setzen und den Batteriestand lesen. Die Integration nutzt die Brunt-Cloud (den Dienst hinter der Brunt-App): Sie benötigen eine Internetverbindung und Ihr Brunt-Konto. Es gibt keine lokale Verbindung.
 
 ## Installation
 
@@ -10,12 +10,33 @@ Brunt Blind Engine-Integration für Gladys Assistant.
 
 ## Konfiguration
 
-Öffnen Sie den Reiter **Konfiguration** der Integration und füllen Sie die angeforderten Felder aus. Jedes Feld wird direkt auf dem Bildschirm erklärt. Speichern Sie: Die Integration verbindet sich und zeigt ihren Status an.
+Öffnen Sie den Tab **Konfiguration** und tragen Sie ein:
+
+- **Brunt-E-Mail** und **Brunt-Passwort**: das Konto der Brunt-App.
+- **Aktualisierungsintervall (s)**: wie oft die Jalousien gelesen werden (mindestens 60 s, standardmäßig 300 s).
+
+Mit **Verbindung testen** prüfen Sie das Konto. Öffnen Sie dann den Tab **Erkennung** und fügen Sie Ihre Jalousien hinzu.
 
 ## Verwendung
 
-Die von der Integration gefundenen Geräte erscheinen in Gladys. Sie können sie zu Ihren Dashboards hinzufügen und in Ihren Szenen verwenden.
+Jeder Motor wird zu einem Gerät mit drei Funktionen:
+
+- **Position** (0 % geschlossen, 100 % offen): per Regler oder in einer Szene einstellbar.
+- **Öffnen / Schließen**: Jalousie öffnen, schließen oder stoppen.
+- **Batterie**: Batteriestand des Motors.
+
+Der Zustand wird im gewählten Intervall aus der Cloud gelesen: Eine mit App oder Fernbedienung bewegte Jalousie erscheint bei der nächsten Aktualisierung.
+
+## Szenen und Dashboards
+
+- Auslöser: **Jalousie-Batterie schwach** (unter 20 %, einmalig) und **Jalousie bewegt** (außerhalb von Gladys geöffnet oder geschlossen, mit Richtung, Position und vorheriger Position).
+- Aktionen: **Jalousieposition setzen** (Gerät und 0-100 %) und **Jalousien aktualisieren**.
+- Widget **Jalousien**: Position und Batterie jeder Jalousie, mit Aktualisieren-Schaltfläche.
+
+## Hinweise
+
+Die Integration nutzt die inoffizielle Brunt-Cloud-API, wie die Home-Assistant-Integration: Brunt kann sie ohne Vorankündigung ändern. Ihr Passwort wird von Gladys gespeichert und nie in Logs geschrieben.
 
 ## Hilfe
 
-Eine Frage oder ein Problem? Fragen Sie im [Forum der Gladys-Community](https://community.gladysassistant.com) oder eröffnen Sie ein Issue im [GitHub-Repository](https://github.com/gboulvin/gladys-brunt-blind-engine/issues).
+Fragen oder Probleme? Fragen Sie im [Gladys-Community-Forum](https://community.gladysassistant.com) oder öffnen Sie ein Issue im [GitHub-Repository](https://github.com/gboulvin/gladys-brunt-blind-engine/issues).

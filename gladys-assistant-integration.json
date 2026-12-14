@@ -3,79 +3,82 @@
   "type": "device",
   "name": "Brunt Blind Engine",
   "description": {
-    "en": "Brunt Blind Engine blind motors: open, close, position, battery",
-    "fr": "Intégration Brunt Blind Engine pour Gladys Assistant.",
-    "de": "Brunt Blind Engine-Integration für Gladys Assistant.",
-    "es": "Integración de Brunt Blind Engine para Gladys Assistant."
+    "en": "Control Brunt Blind Engine motors: open, close, position, battery",
+    "fr": "Pilotez vos moteurs de stores Brunt : ouverture, position, batterie",
+    "de": "Brunt-Jalousiemotoren steuern: Öffnen, Position, Batteriestand",
+    "es": "Controla los motores de persianas Brunt: abrir, posición, batería"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-brunt-blind-engine:1.0.0",
   "gladys_version": ">=5.1.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-brunt-blind-engine/main/cover.png",
-  "categories": ["lighting"],
-  "transports": ["local", "cloud"],
+  "categories": ["appliances"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
-      "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
       },
-      "links": [
-        {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
-        }
-      ]
+      "description": {
+        "en": "Sign in with the e-mail and password of your Brunt app account. Your blind engines are found in the Brunt cloud.",
+        "fr": "Connectez-vous avec l'e-mail et le mot de passe de votre compte de l'app Brunt. Vos moteurs sont trouvés dans le cloud Brunt.",
+        "de": "Melden Sie sich mit E-Mail und Passwort Ihres Brunt-App-Kontos an. Ihre Motoren werden in der Brunt-Cloud gefunden.",
+        "es": "Inicie sesión con el correo y la contraseña de su cuenta de la app Brunt. Sus motores se encuentran en la nube de Brunt."
+      }
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "username",
+      "type": "string",
+      "label": {
+        "en": "Brunt e-mail",
+        "fr": "E-mail Brunt",
+        "de": "Brunt-E-Mail",
+        "es": "Correo de Brunt"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "E-mail of your Brunt account.",
+        "fr": "E-mail de votre compte Brunt.",
+        "de": "E-Mail Ihres Brunt-Kontos.",
+        "es": "Correo de su cuenta de Brunt."
+      },
+      "placeholder": {
+        "en": "name@example.com",
+        "fr": "nom@exemple.fr",
+        "de": "name@beispiel.de",
+        "es": "nombre@ejemplo.es"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Brunt password",
+        "fr": "Mot de passe Brunt",
+        "de": "Brunt-Passwort",
+        "es": "Contraseña de Brunt"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "required": true
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often the blinds are read, in seconds (one minute minimum).",
+        "fr": "Fréquence de lecture des stores, en secondes (une minute minimum).",
+        "de": "Wie oft die Jalousien gelesen werden, in Sekunden (mindestens eine Minute).",
+        "es": "Frecuencia de lectura de las persianas, en segundos (mínimo un minuto)."
       },
       "required": false,
       "default": 300,
@@ -85,95 +88,271 @@
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "battery_low",
+      "label": {
+        "en": "Blind battery low",
+        "fr": "Batterie de store faible",
+        "de": "Jalousie-Batterie schwach",
+        "es": "Batería de persiana baja"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A blind battery dropped under 20%.",
+        "fr": "La batterie d'un store est passée sous 20 %.",
+        "de": "Der Akku einer Jalousie liegt unter 20 %.",
+        "es": "La batería de una persiana bajó del 20 %."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Blind",
+            "fr": "Store",
+            "de": "Jalousie",
+            "es": "Persiana"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "name",
+          "type": "string",
+          "label": {
+            "en": "Blind name",
+            "fr": "Nom du store",
+            "de": "Name der Jalousie",
+            "es": "Nombre de la persiana"
+          }
         },
         {
-          "key": "target",
+          "key": "battery",
+          "type": "number",
+          "label": {
+            "en": "Battery (%)",
+            "fr": "Batterie (%)",
+            "de": "Batterie (%)",
+            "es": "Batería (%)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "blind_moved",
+      "label": {
+        "en": "Blind moved",
+        "fr": "Store déplacé",
+        "de": "Jalousie bewegt",
+        "es": "Persiana movida"
+      },
+      "description": {
+        "en": "A blind opened or closed (app, remote or schedule).",
+        "fr": "Un store s'est ouvert ou fermé (app, télécommande ou programme).",
+        "de": "Eine Jalousie wurde geöffnet oder geschlossen (App, Fernbedienung, Zeitplan).",
+        "es": "Una persiana se abrió o cerró (app, mando o programa)."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Blind",
+            "fr": "Store",
+            "de": "Jalousie",
+            "es": "Persiana"
+          }
+        },
+        {
+          "key": "direction",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Direction",
+            "fr": "Sens",
+            "de": "Richtung",
+            "es": "Sentido"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "opening",
+              "label": {
+                "en": "Opening",
+                "fr": "Ouverture",
+                "de": "Öffnen",
+                "es": "Apertura"
+              }
+            },
+            {
+              "value": "closing",
+              "label": {
+                "en": "Closing",
+                "fr": "Fermeture",
+                "de": "Schließen",
+                "es": "Cierre"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "name",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Blind name",
+            "fr": "Nom du store",
+            "de": "Name der Jalousie",
+            "es": "Nombre de la persiana"
+          }
+        },
+        {
+          "key": "direction",
+          "type": "string",
+          "label": {
+            "en": "Direction",
+            "fr": "Sens",
+            "de": "Richtung",
+            "es": "Sentido"
+          }
+        },
+        {
+          "key": "position",
+          "type": "number",
+          "label": {
+            "en": "Position (%)",
+            "fr": "Position (%)",
+            "de": "Position (%)",
+            "es": "Posición (%)"
+          }
+        },
+        {
+          "key": "previous_position",
+          "type": "number",
+          "label": {
+            "en": "Previous position (%)",
+            "fr": "Position précédente (%)",
+            "de": "Vorherige Position (%)",
+            "es": "Posición anterior (%)"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "set_blind_position",
+      "label": {
+        "en": "Set blind position",
+        "fr": "Régler la position d'un store",
+        "de": "Jalousieposition setzen",
+        "es": "Fijar posición de persiana"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Move a blind to a position: 0 closed, 100 open.",
+        "fr": "Place un store à une position : 0 fermé, 100 ouvert.",
+        "de": "Bewegt eine Jalousie: 0 geschlossen, 100 offen.",
+        "es": "Mueve una persiana: 0 cerrada, 100 abierta."
+      },
+      "timeout_seconds": 20,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Blind",
+            "fr": "Store",
+            "de": "Jalousie",
+            "es": "Persiana"
+          },
           "required": true
+        },
+        {
+          "key": "position",
+          "type": "number",
+          "label": {
+            "en": "Position (%)",
+            "fr": "Position (%)",
+            "de": "Position (%)",
+            "es": "Posición (%)"
+          },
+          "required": true,
+          "default": 100,
+          "min": 0,
+          "max": 100
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "position",
+          "type": "number",
+          "label": {
+            "en": "Requested position",
+            "fr": "Position demandée",
+            "de": "Angeforderte Position",
+            "es": "Posición pedida"
+          }
+        }
+      ]
+    },
+    {
+      "key": "refresh_blinds",
+      "label": {
+        "en": "Refresh the blinds",
+        "fr": "Actualiser les stores",
+        "de": "Jalousien aktualisieren",
+        "es": "Actualizar las persianas"
+      },
+      "description": {
+        "en": "Read the state of every blind from the Brunt cloud.",
+        "fr": "Lit l'état de chaque store depuis le cloud Brunt.",
+        "de": "Liest den Status jeder Jalousie aus der Brunt-Cloud.",
+        "es": "Lee el estado de cada persiana desde la nube de Brunt."
+      },
+      "timeout_seconds": 60,
+      "outputs": [
+        {
+          "key": "refreshed",
+          "type": "number",
+          "label": {
+            "en": "Blinds read",
+            "fr": "Stores lus",
+            "de": "Gelesene Jalousien",
+            "es": "Persianas leídas"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "blinds_status",
+      "label": {
+        "en": "Blinds",
+        "fr": "Stores",
+        "de": "Jalousien",
+        "es": "Persianas"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Position and battery of each blind, with a refresh button.",
+        "fr": "Position et batterie de chaque store, avec un bouton d'actualisation.",
+        "de": "Position und Batterie jeder Jalousie, mit Aktualisieren-Schaltfläche.",
+        "es": "Posición y batería de cada persiana, con botón de actualización."
+      },
+      "icon": "layers",
+      "action_timeout_seconds": 30
     }
   ]
 }
