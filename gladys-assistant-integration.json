@@ -8,8 +8,8 @@
     "de": "Brunt-Jalousiemotoren steuern: Öffnen, Position, Batteriestand",
     "es": "Controla los motores de persianas Brunt: abrir, posición, batería"
   },
-  "version": "1.0.0",
-  "docker_image": "ghcr.io/gboulvin/gladys-brunt-blind-engine:1.0.0",
+  "version": "1.1.0",
+  "docker_image": "ghcr.io/gboulvin/gladys-brunt-blind-engine:1.1.0",
   "gladys_version": ">=5.1.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-brunt-blind-engine/main/cover.png",
   "categories": ["appliances"],
